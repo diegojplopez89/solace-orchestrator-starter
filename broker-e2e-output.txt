@@ -1,0 +1,6 @@
+
+> solace-orchestrator-starter@0.1.0 e2e:solace
+> tsx src/scripts/e2e-solace.ts
+
+[e2e] Starting broker pub/sub test. correlationId=e2e-d7ad9e0f-1d28-40e9-9274-e63be2b2ffb2
+[e2e] Connecting subscriber...
