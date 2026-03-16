@@ -79,7 +79,7 @@ export class SolaceBus implements MessageBus {
     private readonly logger: Logger
   ) {
     if (!config.enabled) {
-      throw new Error("SolaceBus requires SOLACE_ENABLED=true.");
+      throw new Error("SolaceBus requires BUS_TYPE=solace or SOLACE_ENABLED=true.");
     }
 
     try {
@@ -118,9 +118,10 @@ export class SolaceBus implements MessageBus {
           vpnName: this.config.vpn,
           userName: this.config.username,
           password: this.config.password,
-          connectRetries: 3,
-          reconnectRetries: 10,
-          reconnectRetryWaitInMsecs: 3000
+          connectRetries: this.config.connectRetries,
+          reconnectRetries: this.config.reconnectRetries,
+          reconnectRetryWaitInMsecs: this.config.reconnectRetryWaitMs,
+          connectTimeoutInMsecs: this.config.connectTimeoutMs
         },
         new this.solace.MessageRxCBInfo((message: SolaceIncomingMessage) => {
           void this.handleMessage(message);

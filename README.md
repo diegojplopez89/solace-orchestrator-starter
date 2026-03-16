@@ -1,157 +1,129 @@
 # Solace Orchestrator Starter
 
-A minimal Node.js + TypeScript starter for building an orchestrator service on top of Solace PubSub+.
+A production-oriented Node.js and TypeScript starter for building an orchestrator service on top of Solace PubSub+.
 
-## What You Get
+## What Is Included
 
-- Config-driven startup (`.env` / environment variables)
-- Pluggable bus abstraction with:
-  - `LocalBus` (in-memory) for development
-  - `SolaceBus` (via `solclientjs`) for broker-connected mode
-- Basic command router with starter commands:
-  - `ping` -> `pong`
-  - `start-workflow` -> `workflow.accepted`
+- A pluggable message bus with `LocalBus` and `SolaceBus`
+- Command routing for `ping`, workflow start, workflow step confirmation, workflow completion, and workflow failure
+- Configurable workflow state storage (`memory` or durable `file` backend)
+- Built-in health and metrics collection
+- HTTP control plane for probes and inspection
 - Structured JSON logging
-- Graceful shutdown on `SIGINT` / `SIGTERM`
+- Docker, Kubernetes, Helm, and systemd deployment assets
+- Environment-specific config files for development, staging, and production
 
 ## Quick Start
 
-1. Install dependencies:
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-2. Create your local env file:
+Create a local env file:
 
 ```bash
 copy .env.example .env
 ```
 
-3. Start in development mode:
+Start the local profile:
 
 ```bash
-npm run dev
+npm run dev:local
 ```
 
-By default, the app runs with `SOLACE_ENABLED=false` and uses the in-memory bus.
-
-## Run Modes
-
-### Local (default)
-
-- Set `SOLACE_ENABLED=false`
-- No broker required
-- The app publishes demo `ping` commands every 30 seconds so you can see end-to-end flow
-
-### Solace Broker Mode
-
-Set the following env vars and run `npm run dev` or `npm run build && npm start`:
-
-- `SOLACE_ENABLED=true`
-- `SOLACE_URL` (example: `tcp://localhost:55555`)
-- `SOLACE_VPN`
-- `SOLACE_USERNAME`
-- `SOLACE_PASSWORD`
-- `ORCH_IN_TOPIC`
-- `ORCH_OUT_TOPIC`
-
-## Scripts
-
-- `npm run dev` - run directly from TypeScript
-- `npm run typecheck` - TypeScript type check only
-- `npm run build` - compile to `dist/`
-- `npm start` - run compiled output
-- `npm run broker:up` - start local Solace PubSub+ broker via Docker Compose
-- `npm run broker:logs` - tail broker logs
-- `npm run broker:down` - stop/remove broker container
-- `npm run e2e:local` - run end-to-end ping/pong flow on `LocalBus` (no Docker)
-- `npm run e2e:solace` - run broker pub/sub round-trip verification against Solace
-
-## Validation & Testing
-
-### Local In-Memory E2E (Recommended for development)
-
-Run a quick ping/pong end-to-end check entirely in-memory—**no Docker required**:
+Validate the runtime:
 
 ```bash
+npm run typecheck
 npm run e2e:local
 ```
 
-This always works and validates the core orchestrator routing and bus abstraction.
+The local profile uses the in-memory bus and exposes the control plane on port `3000`.
 
-### Docker Broker Setup (Optional for production testing)
+## Runtime Modes
 
-To test against a live Solace PubSub+ broker:
+### Local mode
 
-1. Start the broker container:
+- `BUS_TYPE=local`
+- No broker required
+- The app emits a demo `ping` every 30 seconds so you can observe the full loop
 
-```bash
-npm run broker:up
-```
+### Solace mode
 
-2. Verify broker is running:
+- `BUS_TYPE=solace`
+- Configure `SOLACE_URL` or `SOLACE_HOST` and `SOLACE_PORT`
+- Set `SOLACE_VPN`, `SOLACE_USERNAME`, and `SOLACE_PASSWORD`
 
-```bash
-docker ps | grep solace-pubsub
-npm run broker:logs  # tail logs
-```
+The runtime still accepts the legacy `SOLACE_ENABLED`, `ORCH_IN_TOPIC`, and `ORCH_OUT_TOPIC` variables for backward compatibility.
 
-3. Update `.env` for broker mode (the app auto-loads `.env` with `dotenv`):
+## Workflow Persistence
+
+- `WORKFLOW_STORE=memory` keeps workflow state only in-process (default)
+- `WORKFLOW_STORE=file` persists workflow state to disk
+- `WORKFLOW_STORE_PATH` controls the file path used by the file store
+
+Example:
 
 ```dotenv
-SOLACE_ENABLED=true
-SOLACE_URL=tcp://localhost:55555
-SOLACE_VPN=default
-SOLACE_USERNAME=default
-SOLACE_PASSWORD=default
-ORCH_IN_TOPIC=orchestrator/command
-ORCH_OUT_TOPIC=orchestrator/event
+WORKFLOW_STORE=file
+WORKFLOW_STORE_PATH=/var/lib/solace-orchestrator/workflows.json
 ```
 
-4. Access the broker admin UI: `http://localhost:8081` (admin/admin)
+## Control Plane
 
-5. Inspect broker initialization (if tests hang):
+The control plane binds to `HTTP_HOST:HTTP_PORT` and exposes:
+
+- `GET /health`
+- `GET /ready`
+- `GET /metrics`
+- `GET /workflows`
+- `GET /workflows/:id`
+
+Smoke check locally:
 
 ```bash
-docker logs solace-pubsub --tail 100
+curl http://localhost:3000/health
+curl http://localhost:3000/metrics
 ```
 
-6. Stop the broker when done:
+## Scripts
 
-```bash
-npm run broker:down
-```
+- `npm run dev` runs the app with `.env` or the current shell environment
+- `npm run dev:local` loads `config/dev.env`
+- `npm run dev:staging` loads `config/staging.env`
+- `npm run dev:prod` loads `config/prod.env`
+- `npm run build` compiles to `dist/`
+- `npm start` runs the compiled output
+- `npm run start:staging` runs `dist/` with `config/staging.env`
+- `npm run start:prod` runs `dist/` with `config/prod.env`
+- `npm run typecheck` runs the TypeScript compiler without emitting files
+- `npm run e2e:local` validates command routing, workflow state, and control plane endpoints
+- `npm run broker:up` starts a local Solace PubSub+ broker via Docker Compose
+- `npm run broker:logs` tails broker logs
+- `npm run broker:down` stops the broker
+- `npm run e2e:solace` runs broker-backed validation
 
-## Example Command Payloads
+## Deployment Assets
 
-Publish to `ORCH_IN_TOPIC`:
+- Docker image: `Dockerfile`
+- Static Kubernetes manifests: `deploy/k8s`
+- Helm chart: `deploy/helm/solace-orchestrator`
+- systemd unit: `deploy/systemd/solace-orchestrator.service`
+- Environment files: `config/dev.env`, `config/staging.env`, `config/prod.env`
+- Secret placeholders: `config/secrets.example.env`
 
-```json
-{
-  "type": "ping",
-  "payload": {
-    "source": "integration-test"
-  },
-  "correlationId": "abc-123"
-}
-```
+## Documentation
 
-```json
-{
-  "type": "start-workflow",
-  "payload": {
-    "workflowId": "wf-001",
-    "job": "sync-users"
-  },
-  "correlationId": "wf-abc"
-}
-```
-
-Events are published to `ORCH_OUT_TOPIC`.
+- API details: `docs/API.md`
+- Architecture overview: `docs/ARCHITECTURE.md`
+- Operations runbook: `docs/RUNBOOK.md`
+- Contribution guide: `CONTRIBUTING.md`
 
 ## Where To Extend
 
-- Add new command types in `src/orchestrator.ts`
-- Expand transport behavior in `src/bus/solace-bus.ts`
-- Customize validation in `src/config.ts`
+- Add new command handlers in `src/orchestrator.ts`
+- Extend `WorkflowStateStore` with a database-backed implementation
+- Extend the control plane in `src/control-plane.ts`
+- Tune Solace connection behavior in `src/config.ts` and `src/bus/solace-bus.ts`

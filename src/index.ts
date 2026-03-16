@@ -1,12 +1,15 @@
-import "dotenv/config";
-
 import { LocalBus } from "./bus/local-bus";
 import { SolaceBus } from "./bus/solace-bus";
 import { loadConfig } from "./config";
+import { ControlPlaneServer } from "./control-plane";
 import { Logger } from "./logger";
 import { OrchestratorService } from "./orchestrator";
+import { FileWorkflowStore, InMemoryWorkflowStore, WorkflowStateStore } from "./persistence";
+import { loadRuntimeEnvironment } from "./runtime-env";
 
 async function main(): Promise<void> {
+  loadRuntimeEnvironment();
+
   const config = loadConfig();
   const logger = new Logger(config.logLevel, config.appName);
 
@@ -14,7 +17,18 @@ async function main(): Promise<void> {
     ? new SolaceBus(config.solace, logger)
     : new LocalBus();
 
-  const orchestrator = new OrchestratorService(bus, config, logger);
+  const workflowStore: WorkflowStateStore =
+    config.persistence.kind === "file" && config.persistence.filePath
+      ? new FileWorkflowStore(config.persistence.filePath)
+      : new InMemoryWorkflowStore();
+
+  logger.info("Workflow store configured.", {
+    kind: config.persistence.kind,
+    filePath: config.persistence.filePath
+  });
+
+  const orchestrator = new OrchestratorService(bus, config, logger, workflowStore);
+  const controlPlane = new ControlPlaneServer(orchestrator, config, logger);
 
   let localDemoTimer: NodeJS.Timeout | undefined;
 
@@ -27,6 +41,7 @@ async function main(): Promise<void> {
     }
 
     try {
+      await controlPlane.stop();
       await orchestrator.stop();
       process.exit(0);
     } catch (error) {
@@ -46,10 +61,11 @@ async function main(): Promise<void> {
   });
 
   await orchestrator.start();
+  await controlPlane.start();
 
   if (!config.solace.enabled) {
     logger.warn(
-      "SOLACE_ENABLED=false. Running local in-memory mode and publishing demo ping commands every 30s."
+      "Running local in-memory mode and publishing demo ping commands every 30s."
     );
 
     const publishDemoPing = async (): Promise<void> => {

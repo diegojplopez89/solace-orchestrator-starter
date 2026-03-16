@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "solace-orchestrator.fullname" . }}-config
+  labels:
+    {{- include "solace-orchestrator.labels" . | nindent 4 }}
+data:
+  APP_NAME: {{ .Values.config.appName | quote }}
+  APP_ENV: {{ .Values.config.appEnv | quote }}
+  APP_VERSION: {{ .Values.config.appVersion | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  HTTP_HOST: {{ .Values.config.httpHost | quote }}
+  HTTP_PORT: {{ .Values.config.httpPort | quote }}
+  BUS_TYPE: {{ .Values.config.busType | quote }}
+  WORKFLOW_STORE: {{ .Values.config.workflowStore | quote }}
+  WORKFLOW_STORE_PATH: {{ .Values.config.workflowStorePath | quote }}
+  COMMAND_TOPIC: {{ .Values.config.commandTopic | quote }}
+  EVENT_TOPIC: {{ .Values.config.eventTopic | quote }}
+  {{- if .Values.config.solaceHost }}
+  SOLACE_HOST: {{ .Values.config.solaceHost | quote }}
+  {{- end }}
+  SOLACE_PORT: {{ .Values.config.solacePort | quote }}
+  SOLACE_VPN: {{ .Values.config.solaceVpn | quote }}
+  SOLACE_CONNECT_RETRIES: {{ .Values.config.solaceConnectRetries | quote }}
+  SOLACE_RECONNECT_ATTEMPTS: {{ .Values.config.solaceReconnectAttempts | quote }}
+  SOLACE_RECONNECT_DELAY_MS: {{ .Values.config.solaceReconnectDelayMs | quote }}
+  SOLACE_CONNECT_TIMEOUT_MS: {{ .Values.config.solaceConnectTimeoutMs | quote }}

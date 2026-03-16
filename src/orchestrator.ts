@@ -4,17 +4,17 @@ import { BusMessage, MessageBus } from "./bus/message-bus";
 import { Logger } from "./logger";
 import { OrchestratorCommand, OrchestratorEvent } from "./types";
 import { HealthAndMetrics } from "./health";
-import { WorkflowStore } from "./persistence";
+import { InMemoryWorkflowStore, WorkflowStateStore } from "./persistence";
 
 export class OrchestratorService {
   private running = false;
   private readonly health = new HealthAndMetrics();
-  private readonly workflows = new WorkflowStore();
 
   constructor(
     private readonly bus: MessageBus,
     private readonly config: AppConfig,
-    private readonly logger: Logger
+    private readonly logger: Logger,
+    private readonly workflows: WorkflowStateStore = new InMemoryWorkflowStore()
   ) {}
 
   async start(): Promise<void> {
@@ -45,7 +45,7 @@ export class OrchestratorService {
   }
 
   getHealth() {
-    return this.health.getHealth(this.running, "0.1.0", this.config.appName);
+    return this.health.getHealth(this.running, this.config.version, this.config.environment);
   }
 
   getMetrics() {
@@ -54,6 +54,10 @@ export class OrchestratorService {
 
   getWorkflows() {
     return this.workflows.list();
+  }
+
+  getWorkflow(workflowId: string) {
+    return this.workflows.get(workflowId);
   }
 
   private async handleCommand(message: BusMessage): Promise<void> {
@@ -161,6 +165,18 @@ export class OrchestratorService {
             ? requestedWorkflowId
             : randomUUID();
 
+        if (this.workflows.get(workflowId)) {
+          return {
+            type: "workflow.rejected",
+            status: "error",
+            correlationId: command.correlationId,
+            payload: {
+              reason: "Workflow already exists",
+              workflowId
+            }
+          };
+        }
+
         // Create workflow in store with pending status
         this.workflows.create(workflowId, command.payload || {});
         this.logger.debug("Workflow created.", {
@@ -184,7 +200,7 @@ export class OrchestratorService {
         const workflowId = command.payload?.workflowId;
         const stepName = command.payload?.stepName;
 
-        if (!workflowId || !stepName) {
+        if (typeof workflowId !== "string" || typeof stepName !== "string") {
           return {
             type: "workflow.step.failed",
             status: "error",
@@ -195,7 +211,7 @@ export class OrchestratorService {
           };
         }
 
-        const workflow = this.workflows.get(workflowId as string);
+        const workflow = this.workflows.get(workflowId);
         if (!workflow) {
           return {
             type: "workflow.step.failed",
@@ -208,10 +224,17 @@ export class OrchestratorService {
           };
         }
 
+        if (workflow.status === "pending") {
+          this.workflows.update(workflowId, {
+            status: "running",
+            startedAt: new Date().toISOString()
+          });
+        }
+
         // Add step to workflow
-        this.workflows.addStep(workflowId as string, {
-          name: stepName as string,
-                   status: "completed",
+        this.workflows.addStep(workflowId, {
+          name: stepName,
+          status: "completed",
           completedAt: new Date().toISOString(),
           result: command.payload?.result || {}
         });
@@ -233,11 +256,15 @@ export class OrchestratorService {
         };
       }
 
-      case "workflow.completed": {
+      case "workflow.completed":
+      case "workflow.failed": {
         const workflowId = command.payload?.workflowId;
-        const finalStatus = command.payload?.finalStatus || "completed";
+        const finalStatus =
+          command.type === "workflow.failed"
+            ? "failed"
+            : command.payload?.finalStatus;
 
-        if (!workflowId) {
+        if (typeof workflowId !== "string") {
           return {
             type: "workflow.completion.failed",
             status: "error",
@@ -248,7 +275,7 @@ export class OrchestratorService {
           };
         }
 
-        const workflow = this.workflows.get(workflowId as string);
+        const workflow = this.workflows.get(workflowId);
         if (!workflow) {
           return {
             type: "workflow.completion.failed",
@@ -261,15 +288,25 @@ export class OrchestratorService {
           };
         }
 
+        const normalizedStatus =
+          finalStatus === "failed" || finalStatus === "completed"
+            ? finalStatus
+            : "completed";
+
         // Update workflow status
-        this.workflows.update(workflowId as string, {
-         status: (finalStatus === "completed" || finalStatus === "failed") ? finalStatus : "completed",
-         output: (command.payload?.result || {}) as Record<string, unknown>
+        this.workflows.update(workflowId, {
+          status: normalizedStatus,
+          completedAt: new Date().toISOString(),
+          output: (command.payload?.result || {}) as Record<string, unknown>,
+          error:
+            normalizedStatus === "failed" && typeof command.payload?.error === "string"
+              ? command.payload.error
+              : undefined
         });
 
         this.logger.debug("Workflow completed.", {
           workflowId,
-          finalStatus
+          finalStatus: normalizedStatus
         });
 
         return {
@@ -278,9 +315,9 @@ export class OrchestratorService {
           correlationId: command.correlationId,
           payload: {
             workflowId,
-            finalStatus,
+            finalStatus: normalizedStatus,
             completedAt: new Date().toISOString(),
-            workflow: this.workflows.get(workflowId as string)
+            workflow: this.workflows.get(workflowId)
           }
         };
       }

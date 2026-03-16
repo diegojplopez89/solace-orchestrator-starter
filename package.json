@@ -7,8 +7,13 @@
   "type": "commonjs",
   "scripts": {
     "dev": "tsx src/index.ts",
+    "dev:local": "tsx src/index.ts --env-file config/dev.env",
+    "dev:staging": "tsx src/index.ts --env-file config/staging.env",
+    "dev:prod": "tsx src/index.ts --env-file config/prod.env",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
+    "start:staging": "node dist/index.js --env-file config/staging.env",
+    "start:prod": "node dist/index.js --env-file config/prod.env",
     "typecheck": "tsc --noEmit",
     "broker:up": "docker compose -f docker-compose.solace.yml up -d",
     "broker:down": "docker compose -f docker-compose.solace.yml down",

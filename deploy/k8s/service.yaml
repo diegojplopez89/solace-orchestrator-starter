@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: solace-orchestrator
+  labels:
+    app: solace-orchestrator
+spec:
+  type: ClusterIP
+  sessionAffinity: None
+  
+  selector:
+    app: solace-orchestrator
+  
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+    protocol: TCP
+  
+  # Optionally enable session affinity
+  # sessionAffinity: ClientIP
+  # sessionAffinityConfig:
+  #   clientIP:
+  #     timeoutSeconds: 10800
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: solace-orchestrator-headless
+  labels:
+    app: solace-orchestrator
+spec:
+  type: ClusterIP
+  clusterIP: None
+  
+  selector:
+    app: solace-orchestrator
+  
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+    protocol: TCP

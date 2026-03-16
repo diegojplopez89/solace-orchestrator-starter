@@ -1,0 +1,146 @@
+{{- $root := . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "solace-orchestrator.fullname" . }}
+  labels:
+    {{- include "solace-orchestrator.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.deployment.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "solace-orchestrator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "solace-orchestrator.selectorLabels" . | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "solace-orchestrator.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.deployment.securityContext | nindent 8 }}
+      
+      containers:
+      - name: orchestrator
+        image: "{{ .Values.deployment.image.registry }}/{{ .Values.deployment.image.repository }}:{{ .Values.deployment.image.tag }}"
+        imagePullPolicy: {{ .Values.deployment.image.pullPolicy }}
+        
+        ports:
+        - name: http
+          containerPort: 3000
+          protocol: TCP
+        
+        envFrom:
+        - configMapRef:
+            name: {{ include "solace-orchestrator.fullname" . }}-config
+        {{- if .Values.secrets.create }}
+        - secretRef:
+            name: {{ include "solace-orchestrator.fullname" . }}-secrets
+        {{- end }}
+        
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        
+        resources:
+          {{- toYaml .Values.deployment.resources | nindent 12 }}
+        
+        {{- if .Values.deployment.probes.liveness.enabled }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: {{ .Values.deployment.probes.liveness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.deployment.probes.liveness.periodSeconds }}
+          timeoutSeconds: {{ .Values.deployment.probes.liveness.timeoutSeconds }}
+          failureThreshold: {{ .Values.deployment.probes.liveness.failureThreshold }}
+        {{- end }}
+        
+        {{- if .Values.deployment.probes.readiness.enabled }}
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: {{ .Values.deployment.probes.readiness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.deployment.probes.readiness.periodSeconds }}
+          timeoutSeconds: {{ .Values.deployment.probes.readiness.timeoutSeconds }}
+          failureThreshold: {{ .Values.deployment.probes.readiness.failureThreshold }}
+        {{- end }}
+        
+        {{- if .Values.deployment.probes.startup.enabled }}
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: {{ .Values.deployment.probes.startup.initialDelaySeconds }}
+          periodSeconds: {{ .Values.deployment.probes.startup.periodSeconds }}
+          timeoutSeconds: {{ .Values.deployment.probes.startup.timeoutSeconds }}
+          failureThreshold: {{ .Values.deployment.probes.startup.failureThreshold }}
+        {{- end }}
+        
+        securityContext:
+          allowPrivilegeEscalation: false
+          procMount: Default
+          readOnlyRootFilesystem: {{ .Values.deployment.securityContext.readOnlyRootFilesystem }}
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-cache
+          mountPath: /app/.cache
+      
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-cache
+        emptyDir: {}
+      
+      {{- with .Values.deployment.affinity }}
+      affinity:
+        {{- if .podAntiAffinity.preferred }}
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values:
+                  - {{ include "solace-orchestrator.name" $root }}
+              topologyKey: kubernetes.io/hostname
+        {{- end }}
+      {{- end }}
+      
+      {{- with .Values.deployment.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      
+      {{- with .Values.deployment.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      
+      terminationGracePeriodSeconds: 30

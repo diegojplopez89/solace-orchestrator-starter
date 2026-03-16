@@ -1,0 +1,177 @@
+# Global configuration
+global:
+  # Environment for the deployment (dev, staging, prod)
+  environment: production
+  # Docker image registry
+  imageRegistry: docker.io
+  # Image pull policy
+  imagePullPolicy: IfNotPresent
+
+# Deployment configuration
+deployment:
+  # Number of replicas
+  replicas: 3
+  
+  # Docker image
+  image:
+    registry: docker.io
+    repository: solace/orchestrator
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  
+  # Resource limits and requests
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  
+  # Node selector for pod placement
+  nodeSelector: {}
+  
+  # Tolerations for node taints
+  tolerations: []
+  
+  # Pod affinity rules
+  affinity:
+    podAntiAffinity:
+      preferred: true
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    fsGroup: 1001
+    readOnlyRootFilesystem: true
+  
+  # Probe configuration
+  probes:
+    liveness:
+      enabled: true
+      initialDelaySeconds: 15
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    startup:
+      enabled: true
+      initialDelaySeconds: 0
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 30
+
+# Service configuration
+service:
+  # Service type (ClusterIP, NodePort, LoadBalancer)
+  type: ClusterIP
+  # Service port
+  port: 3000
+  # Node port (only for NodePort service type)
+  nodePort: null
+  # Annotations for the service
+  annotations: {}
+  # Labels for the service
+  labels: {}
+
+# Configuration parameters
+config:
+  # Application name
+  appName: solace-orchestrator
+  # Application environment
+  appEnv: production
+  # Application version
+  appVersion: "0.1.0"
+  # Log level (debug, info, warn, error)
+  logLevel: info
+  # Node environment
+  nodeEnv: production
+  # Control plane bind address
+  httpHost: 0.0.0.0
+  # Control plane port
+  httpPort: 3000
+  # Bus type (local or solace)
+  busType: solace
+  # Workflow store backend (memory or file)
+  workflowStore: memory
+  # File path for durable workflow store when workflowStore=file
+  workflowStorePath: /var/lib/solace-orchestrator/workflows.json
+  # Command topic
+  commandTopic: orchestrator/command
+  # Event topic
+  eventTopic: orchestrator/event
+  # Solace host (only if busType is solace)
+  solaceHost: null
+  # Solace port
+  solacePort: 55555
+  # Solace VPN
+  solaceVpn: default
+  # Connection behavior
+  solaceConnectRetries: 5
+  solaceReconnectAttempts: 10
+  solaceReconnectDelayMs: 2000
+  solaceConnectTimeoutMs: 10000
+
+# Secrets configuration
+secrets:
+  # Create secret or use existing
+  create: true
+  # Name of existing secret (if create is false)
+  name: null
+  # Credentials (base64 encoded or leave empty to use kubectl secrets)
+  solaceUsername: change-me
+  solacePassword: change-me
+
+# RBAC configuration
+rbac:
+  # Create RBAC resources
+  create: true
+  # Service account name
+  serviceAccountName: solace-orchestrator
+
+# Ingress configuration (optional)
+ingress:
+  enabled: false
+  className: null
+  annotations: {}
+  hosts:
+    - host: orchestrator.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Network Policy configuration (optional)
+networkPolicy:
+  enabled: false
+  policyTypes:
+    - Ingress
+    - Egress
+
+# Pod disruption budget
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  # maxUnavailable: 1
+
+# Horizontal Pod Autoscaler
+autoscaling:
+  enabled: false
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+
+# Monitoring configuration (Prometheus)
+monitoring:
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s

@@ -1,0 +1,18 @@
+apiVersion: v2
+name: solace-orchestrator
+description: A Helm chart for the Solace Orchestrator application
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - solace
+  - orchestrator
+  - messaging
+  - pubsub
+home: https://github.com/solace/orchestrator-starter
+sources:
+  - https://github.com/solace/orchestrator-starter
+maintainers:
+  - name: Solace Engineering
+    email: support@solace.com
+dependencies: []

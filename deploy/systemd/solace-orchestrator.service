@@ -1,0 +1,27 @@
+[Unit]
+Description=Solace Orchestrator Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=solace-orchestrator
+Group=solace-orchestrator
+WorkingDirectory=/opt/solace-orchestrator
+EnvironmentFile=/opt/solace-orchestrator/config/prod.env
+ExecStart=/usr/bin/node /opt/solace-orchestrator/dist/index.js --env-file /opt/solace-orchestrator/config/prod.env
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/solace-orchestrator /var/log/solace-orchestrator
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=solace-orchestrator
+
+[Install]
+WantedBy=multi-user.target
