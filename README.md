@@ -129,10 +129,19 @@ curl http://localhost:3000/metrics
 - Environment files: `config/dev.env`, `config/staging.env`, `config/prod.env`
 - Secret placeholders: `config/secrets.example.env`
 
+## Governance and Security
+
+- License: `LICENSE`
+- Dependency updates: `.github/dependabot.yml`
+- Static security analysis: `.github/workflows/codeql.yml`
+- Ownership and review boundaries: `.github/CODEOWNERS`
+- Collaboration templates: `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/`
+
 ## Documentation
 
 - API details: `docs/API.md`
 - Architecture overview: `docs/ARCHITECTURE.md`
+- Architecture decisions: `docs/DECISIONS.md`
 - Operations runbook: `docs/RUNBOOK.md`
 - Contribution guide: `CONTRIBUTING.md`
 

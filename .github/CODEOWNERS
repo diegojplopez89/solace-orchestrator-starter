@@ -1,0 +1,9 @@
+# Default ownership
+* @diegojplopez89
+
+# Infrastructure and deployment
+/deploy/ @diegojplopez89
+/docker-compose.solace.yml @diegojplopez89
+
+# CI/CD and repo automation
+/.github/ @diegojplopez89
