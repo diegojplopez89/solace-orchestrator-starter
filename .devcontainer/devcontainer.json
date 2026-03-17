@@ -1,0 +1,35 @@
+{
+  "name": "solace-orchestrator-starter",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-20-bookworm",
+  "containerUser": "node",
+  "updateRemoteUserUID": true,
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [3000, 8081],
+  "portsAttributes": {
+    "3000": {
+      "label": "Orchestrator Control Plane",
+      "onAutoForward": "notify"
+    },
+    "8081": {
+      "label": "Solace Broker UI",
+      "onAutoForward": "silent"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "typescript.tsdk": "node_modules/typescript/lib",
+        "editor.formatOnSave": true,
+        "files.trimTrailingWhitespace": true,
+        "files.insertFinalNewline": true
+      },
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-azuretools.vscode-docker",
+        "github.vscode-github-actions",
+        "github.copilot"
+      ]
+    }
+  }
+}

@@ -42,6 +42,21 @@ npm run e2e:local
 
 The local profile uses the in-memory bus and exposes the control plane on port `3000`.
 
+## Codespaces
+
+This repository includes a preconfigured dev container for GitHub Codespaces.
+
+1. Open the repository in GitHub.
+2. Click `Code` -> `Codespaces` -> `Create codespace on main`.
+3. Wait for the environment to finish setup (it runs `npm ci` automatically).
+4. Start coding with the same scripts used locally:
+
+```bash
+npm run dev:local
+npm run typecheck
+npm run e2e:local
+```
+
 ## Runtime Modes
 
 ### Local mode
